@@ -1,7 +1,10 @@
 const express = require('express');
+const mysql = require('mysql2');
+
 const app = express();
 
 const PORT = 3000;
+
 
 // 解析 JSON 请求体（为以后预留）
 app.use(express.json());
