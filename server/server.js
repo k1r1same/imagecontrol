@@ -4,8 +4,24 @@ const mysql = require('mysql2');
 const app = express();
 
 const PORT = 3000;
+// 连接mysql数据库
+const pool = mysql.createPool({
+  host: 'localhost',
+  user: 'root',
+  password: '050718',
+  database: 'imagecontrol'
+});
 
+pool.getConnection((err, connection) => {
+  if (err) {
+    console.error('数据库连接失败:', err);
+  } else {
+    console.log('成功连接到数据库');
+    connection.release(); // 释放连接
+  }
+});
 
+module.exports = pool;
 // 解析 JSON 请求体（为以后预留）
 app.use(express.json());
 
