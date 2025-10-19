@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
-import Topbar from "./component/topbar";
+import Topbar from "./topbar";
 import "./App.css";
 
 type DemoImage = {
