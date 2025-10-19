@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 import "./topbar.css";
 
 export default function Topbar() {
@@ -16,9 +18,13 @@ export default function Topbar() {
           <button type="button" className="btn btn-ghost" aria-label="登录">
             登录
           </button>
-          <button type="button" className="btn btn-primary" aria-label="注册">
+          <Link
+            to="/auth/register"
+            className="btn btn-primary"
+            aria-label="注册"
+          >
             注册
-          </button>
+          </Link>
         </div>
       </div>
     </header>

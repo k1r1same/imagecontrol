@@ -1,0 +1,43 @@
+.nf {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: 56px 0;
+}
+
+.nf-inner {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.nf-card {
+  width: min(640px, 100%);
+  text-align: center;
+}
+
+.nf-code {
+  font-size: clamp(72px, 12vw, 140px);
+  font-weight: 950;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin: 4px 0 10px;
+  background: linear-gradient(135deg, var(--primary), var(--primary2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.nf-title {
+  font-size: 22px;
+  font-weight: 900;
+  margin: 0 0 8px;
+}
+
+.nf-desc {
+  margin: 0 0 18px;
+}
+
+.nf-actions {
+  justify-content: center;
+}

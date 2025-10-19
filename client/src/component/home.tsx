@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import Topbar from "./topbar";
-import "./App.css";
+import "./home.css";
 
 type DemoImage = {
   id: string;
@@ -9,7 +9,7 @@ type DemoImage = {
   url: string;
 };
 
-export default function App() {
+export default function Home() {
   const demoImages: DemoImage[] = useMemo(
     () => [
       {
@@ -66,7 +66,6 @@ export default function App() {
 
   return (
     <div className="app">
-      <Topbar />
       <main className="home">
         <section id="about" className="hero" aria-label="网站介绍">
           <div className="hero-bg" style={{ backgroundImage: `url(${activeImage.url})` }} />
