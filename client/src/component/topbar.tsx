@@ -1,0 +1,29 @@
+import "./topbar.css";
+
+export default function Topbar() {
+  return (
+    <header className="topbar">
+      <div className="container topbar-inner">
+        <div className="brand">
+          <div className="brand-mark" aria-hidden />
+          <div className="brand-text">
+            <div className="brand-name">ImageControl</div>
+            <div className="brand-sub">图片管理与检索</div>
+          </div>
+        </div>
+
+        <div className="actions">
+          <button type="button" className="btn btn-ghost" aria-label="登录">
+            登录
+          </button>
+          <button type="button" className="btn btn-primary" aria-label="注册">
+            注册
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+
+

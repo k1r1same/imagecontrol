@@ -10,6 +10,7 @@ export default defineConfig({
     outDir: path.resolve(__dirname, 'client/dist'), // Output directory for production build
   },
   server: {
+    host: '0.0.0.0',
     port: 5173,
     proxy: {
       '/api': {
