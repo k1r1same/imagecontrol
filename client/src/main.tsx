@@ -5,6 +5,7 @@ import App from './App'
 import NotFound from './component/NotFound'
 import Home from './component/home'
 import Register from './component/register'
+import User from './component/user'
 import {
   createBrowserRouter,
   createRoutesFromElements,
@@ -16,7 +17,8 @@ const router = createBrowserRouter(
   createRoutesFromElements(
     <Route errorElement={<NotFound />} element={<App />} >
       <Route path="/" element={<Home />} />
-      <Route path="auth/register" element={<Register />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/user" element={<User />} />
     </Route>,
   ),
 )

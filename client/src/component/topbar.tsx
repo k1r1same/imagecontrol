@@ -1,8 +1,12 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { FiArrowLeft } from "react-icons/fi";
 
 import "./topbar.css";
 
 export default function Topbar() {
+  const location = useLocation();
+  const isHomePage = location.pathname === "/";
+
   return (
     <header className="topbar">
       <div className="container topbar-inner">
@@ -15,11 +19,16 @@ export default function Topbar() {
         </div>
 
         <div className="actions">
+          {!isHomePage && (
+            <Link to="/" className="btn btn-secondary" aria-label="主页">
+              <FiArrowLeft className="icon" />
+            </Link>
+          )}
           <button type="button" className="btn btn-ghost" aria-label="登录">
             登录
           </button>
           <Link
-            to="/auth/register"
+            to="/register"
             className="btn btn-primary"
             aria-label="注册"
           >

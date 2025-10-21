@@ -1,6 +1,6 @@
 const express = require('express');
 const mysql = require('mysql2');
-
+const createAuthRouter = require("./auth");
 const app = express();
 
 const PORT = 3000;
@@ -11,6 +11,7 @@ const pool = mysql.createPool({
   password: '050718',
   database: 'imagecontrol'
 });
+const db = pool.promise();
 
 pool.getConnection((err, connection) => {
   if (err) {
@@ -21,7 +22,6 @@ pool.getConnection((err, connection) => {
   }
 });
 
-module.exports = pool;
 // 解析 JSON 请求体（为以后预留）
 app.use(express.json());
 
@@ -42,6 +42,8 @@ app.get('/api/images', (req, res) => {
 app.post('/api/upload', (req, res) => {
   res.json({ message: 'Upload endpoint (not implemented)' });
 });
+
+app.use('/auth', createAuthRouter(db));
 
 app.listen(PORT, () => {
   console.log(`Backend server running at http://localhost:${PORT}`);

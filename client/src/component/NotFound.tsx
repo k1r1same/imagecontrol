@@ -10,7 +10,7 @@ export default function NotFound() {
             404
           </div>
           <h1 className="nf-title">页面不存在</h1>
-          <p className="muted nf-desc">抱歉，你访问的页面不存在或已被移动。</p>
+          <p className="muted nf-desc">抱歉，你访问的页面不存在。</p>
 
           <div className="row nf-actions">
             <Link to="/" className="btn btn-primary btn-lg">
