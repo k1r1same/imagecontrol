@@ -18,16 +18,6 @@ export default function User() {
           <Link className="btn btn-primary" to="/">
             返回
           </Link>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              clearAuthToken();
-              window.location.href = "/register";
-            }}
-          >
-            退出登录
-          </button>
         </div>
       </div>
     </main>

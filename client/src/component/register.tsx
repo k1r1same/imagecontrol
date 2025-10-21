@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { FiArrowLeft } from "react-icons/fi";
 import "./register.css";
 import { post } from "../utilities";
 import { setAuthToken } from "../auth";
@@ -204,6 +205,9 @@ export default function Register() {
                             </div>
                         </form>
                     )}
+                    <Link to="/" className="btn btn-secondary register-back-btn" aria-label="返回首页">
+                        <FiArrowLeft className="icon" />
+                    </Link>
                 </div>
             </div>
         </main>

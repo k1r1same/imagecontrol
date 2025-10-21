@@ -10,8 +10,61 @@ function hashPassword(password) {
   return `scrypt$${salt}$${derivedKey}`;
 }
 
+function verifyPassword(password, storedHash) {
+  if (typeof password !== "string" || !password) return false;
+  if (typeof storedHash !== "string" || !storedHash) return false;
+
+  // stored format: scrypt$<salt>$<derivedKey>
+  const parts = storedHash.split("$");
+  if (parts.length !== 3) return false;
+  const [algo, salt, expectedKey] = parts;
+  if (algo !== "scrypt") return false;
+  if (!salt || !expectedKey) return false;
+
+  const actualKey = crypto.scryptSync(password, salt, 64).toString("hex");
+  try {
+    return crypto.timingSafeEqual(Buffer.from(actualKey, "hex"), Buffer.from(expectedKey, "hex"));
+  } catch {
+    return false;
+  }
+}
+
 module.exports = function createAuthRouter(db) {
   const router = express.Router();
+  router.post("/login", async (req, res) => {
+    try {
+      const { username, password } = req.body || {};
+      if (typeof username !== "string" || !username.trim()) {
+        return res.status(400).json({ message: "用户名不能为空" });
+      }
+      if (typeof password !== "string" || !password) {
+        return res.status(400).json({ message: "密码不能为空" });
+      }
+      const normalizedUsername = username.trim();
+      const [rows] = await db.query(
+        "SELECT id, username, email, password_hash FROM users WHERE username = ? LIMIT 1",
+        [normalizedUsername]
+      );
+      const user = Array.isArray(rows) ? rows[0] : null;
+      if (!user) {
+        return res.status(401).json({ message: "用户名不存在" });
+      }
+      const ok = verifyPassword(password, user.password_hash);
+      if (!ok) {
+        return res.status(401).json({ message: "密码错误!" });
+      }
+      const token = jwt.sign(
+        { sub: user.id, username: user.username, email: user.email },
+        JWT_SECRET,
+        { expiresIn: "3h" }
+      );
+      console.log(`User logged in: ${normalizedUsername} (${user.email})`);
+      return res.json({ message: "登录成功", token });
+    } catch (err) {
+      console.error("login failed:", err);
+      return res.status(500).json({ message: "登录失败，请稍后重试" });
+    }
+  });
 
   router.post("/register", async (req, res) => {
   try {

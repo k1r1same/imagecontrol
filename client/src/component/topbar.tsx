@@ -1,11 +1,17 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { FiArrowLeft } from "react-icons/fi";
+import { getAuthToken, clearAuthToken } from "../auth";
 
 import "./topbar.css";
 
 export default function Topbar() {
-  const location = useLocation();
-  const isHomePage = location.pathname === "/";
+  const navigate = useNavigate();
+  const islogin = getAuthToken() !== null;
+
+  const handleLogout = () => {
+    clearAuthToken();
+    navigate("/"); // 跳回主页
+  };
 
   return (
     <header className="topbar">
@@ -19,26 +25,38 @@ export default function Topbar() {
         </div>
 
         <div className="actions">
-          {!isHomePage && (
-            <Link to="/" className="btn btn-secondary" aria-label="主页">
-              <FiArrowLeft className="icon" />
-            </Link>
+          {/* 已登录：显示主页和退出 */}
+          {islogin ? (
+            <>
+              <Link to="/user" className="btn btn-ghost">
+                主页
+              </Link>
+              <button
+                type="button"
+                className="btn btn-exit"
+                onClick={handleLogout}
+              >
+                退出
+              </button>
+            </>
+          ) : (
+            <>
+              {/* 未登录：显示登录 / 注册 */}
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => navigate("/login")}
+              >
+                登录
+              </button>
+
+              <Link to="/register" className="btn btn-primary">
+                注册
+              </Link>
+            </>
           )}
-          <button type="button" className="btn btn-ghost" aria-label="登录">
-            登录
-          </button>
-          <Link
-            to="/register"
-            className="btn btn-primary"
-            aria-label="注册"
-          >
-            注册
-          </Link>
         </div>
       </div>
     </header>
   );
 }
-
-
-

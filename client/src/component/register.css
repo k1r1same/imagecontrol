@@ -11,6 +11,7 @@
 
 .register-card {
 	width: min(720px, 100%);
+	position: relative;
 }
 
 .register-head {
@@ -56,6 +57,12 @@
 .register-success-title {
 	font-weight: 900;
 	margin-bottom: 8px;
+}
+
+.register-back-btn {
+	position: absolute;
+	bottom: 10px;
+	right: 10px;
 }
 
 @media (max-width: 640px) {
