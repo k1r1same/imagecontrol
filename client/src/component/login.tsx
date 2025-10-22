@@ -137,16 +137,16 @@ export default function Login() {
               >
                 {submitState === "submitting" ? "登录中…" : "登录"}
               </button>
-              {serverError ? (
-                <div className="error-text" role="alert">
-                  {serverError}
-                </div>
-              ) : null}
+              <Link to="/" className="btn login-back-btn" aria-label="返回首页">
+                <FiArrowLeft className="icon" />
+              </Link>
             </div>
+            {serverError ? (
+              <div className="error-text login-error" role="alert">
+                {serverError}
+              </div>
+            ) : null}
           </form>
-          <Link to="/" className="btn btn-secondary login-back-btn" aria-label="返回首页">
-            <FiArrowLeft className="icon" />
-          </Link>
         </div>
       </div>
     </main>

@@ -197,17 +197,17 @@ export default function Register() {
                                 >
                                     {submitState === "submitting" ? "提交中…" : "注册"}
                                 </button>
-                                {serverError ? (
-                                    <div className="error-text" role="alert">
-                                        {serverError}
-                                    </div>
-                                ) : null}
+                                <Link to="/" className="btn register-back-btn" aria-label="返回首页">
+                                    <FiArrowLeft className="icon" />
+                                </Link>
                             </div>
+                            {serverError ? (
+                                <div className="error-text register-error" role="alert">
+                                    {serverError}
+                                </div>
+                            ) : null}
                         </form>
                     )}
-                    <Link to="/" className="btn btn-secondary register-back-btn" aria-label="返回首页">
-                        <FiArrowLeft className="icon" />
-                    </Link>
                 </div>
             </div>
         </main>

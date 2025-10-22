@@ -42,10 +42,19 @@
 	margin-top: 4px;
 }
 
+.login-actions .btn {
+	min-width: 60px;
+	padding: 6px 12px;
+	font-size: 13px;
+}
+
+.login-error {
+	text-align: center;
+	margin-top: 8px;
+}
+
 .login-back-btn {
-	position: absolute;
-	bottom: 10px;
-	right: 10px;
+	padding-inline: 14px;
 }
 
 @media (max-width: 640px) {
