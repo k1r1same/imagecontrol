@@ -16,21 +16,53 @@
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; }
-html { color-scheme: dark; scroll-behavior: smooth; }
+html {
+  min-height: 100%;
+  color-scheme: dark;
+  scroll-behavior: smooth;
+
+  background:
+    /* 左上主光源 */
+    radial-gradient(
+      70vw 40vw at 20% -10%,
+      rgba(124, 92, 255, 0.28),
+      transparent 60%
+    ),
+
+    /* 右上辅光源 */
+    radial-gradient(
+      60vw 35vw at 80% 10%,
+      rgba(56, 189, 248, 0.22),
+      transparent 55%
+    ),
+
+    /* 微弱环境光（防止中段过暗） */
+    radial-gradient(
+      90vw 60vw at 50% 60%,
+      rgba(124, 92, 255, 0.08),
+      transparent 70%
+    ),
+
+    /* 基底色 */
+    #070a12;
+}
+
 body {
   margin: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji",
-    "Segoe UI Emoji";
-  background: radial-gradient(1200px 600px at 20% -10%, rgba(124, 92, 255, 0.25), transparent 60%),
-    radial-gradient(900px 600px at 80% 10%, rgba(56, 189, 248, 0.20), transparent 55%),
-    var(--bg);
-  color: var(--text);
+  min-height: 100%;
+  background: transparent;
+
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto,
+    Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+
+  color: rgba(255, 255, 255, 0.92);
   line-height: 1.5;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+
 
 button, input, textarea, select { font: inherit; }
 
