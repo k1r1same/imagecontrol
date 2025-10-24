@@ -1,3 +1,5 @@
+import { getAuthToken } from "./auth";
+
 export function cx(...names: Array<string | false | null | undefined>) {
   return names.filter(Boolean).join(" ");
 }
@@ -22,38 +24,55 @@ async function convertToJSON(res: Response) {
     }
   }
 
+  // Error: try to extract a useful message, otherwise throw a generic one.
   try {
     const data: any = await res.clone().json();
-    const message = data.message;
-    if (message) throw message;
+    const message = data?.message;
+    if (typeof message === "string" && message.trim()) throw message;
   } catch (e) {
     if (typeof e === "string") throw e;
   }
+
+  throw `请求失败 (${res.status})`;
 }
 
 // Helper code to make a get request. Default parameter of empty JSON Object for params.
 // Returns a Promise to a JSON Object.
-export function get(endpoint:string, params: Record<string, any> = {}) {
-  const fullPath = endpoint + "?" + formatParams(params);
-  return fetch(fullPath)
+export async function get(endpoint: string, params: Record<string, any> = {}) {
+  const hasParams = params && Object.keys(params).length > 0;
+  const fullPath = hasParams ? `${endpoint}?${formatParams(params)}` : endpoint;
+
+  const token = getAuthToken();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  return fetch(fullPath, { headers })
     .then(convertToJSON)
     .catch((error) => {
-      // give a useful error message
-      throw `GET request to ${fullPath} failed with error:\n${error}`;
+      throw typeof error === "string" ? error : `GET request to ${fullPath} failed`;
     });
 }
 
 // Helper code to make a post request. Default parameter of empty JSON Object for params.
 // Returns a Promise to a JSON Object.
-export function post(endpoint:string, params: Record<string, any> = {}) {
+export async function post(
+  endpoint: string,
+  params: Record<string, any> | FormData = {}
+) {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const isFormData = typeof FormData !== "undefined" && params instanceof FormData;
+  if (!isFormData) headers["Content-type"] = "application/json";
+
   return fetch(endpoint, {
     method: "post",
-    headers: { "Content-type": "application/json" },
-    body: JSON.stringify(params),
+    headers,
+    body: isFormData ? params : JSON.stringify(params),
   })
-    .then(convertToJSON) // convert result to JSON object
+    .then(convertToJSON)
     .catch((error) => {
-      // give a useful error message
       throw error;
     });
 }

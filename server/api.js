@@ -1,0 +1,238 @@
+const express = require("express");
+const path = require("path");
+const fs = require("fs");
+const multer = require("multer");
+const sharp = require("sharp");
+const exifr = require("exifr");
+
+function clampInt(value, min, max) {
+	const n = Number(value);
+	if (!Number.isFinite(n)) return min;
+	return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function pickThumbnailMaxSide(metadata) {
+	const w = typeof metadata?.width === "number" ? metadata.width : undefined;
+	const h = typeof metadata?.height === "number" ? metadata.height : undefined;
+	const orientation = typeof metadata?.orientation === "number" ? metadata.orientation : undefined;
+
+	if (!w || !h) return 320;
+
+	const rotated = orientation && orientation >= 5 && orientation <= 8;
+	const effectiveW = rotated ? h : w;
+	const effectiveH = rotated ? w : h;
+	const longSide = Math.max(effectiveW, effectiveH);
+
+	const derived = longSide * 0.12;
+	return clampInt(derived, 180, 512);
+}
+
+function toMysqlDatetime(date) {
+	if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null;
+	const pad = (n) => String(n).padStart(2, "0");
+	return (
+		`${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+		`${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+	);
+}
+
+function buildAutoTags({ effectiveW, effectiveH, exifTime, hasGps }) {
+	const tags = [];
+	if (typeof effectiveW === "number" && typeof effectiveH === "number") {
+		if (effectiveW === effectiveH) tags.push("shape:square");
+		else if (effectiveW > effectiveH) tags.push("shape:landscape");
+		else tags.push("shape:portrait");
+	}
+	if (hasGps) tags.push("location:gps");
+	if (exifTime instanceof Date && !Number.isNaN(exifTime.getTime())) {
+		const y = exifTime.getFullYear();
+		const m = String(exifTime.getMonth() + 1).padStart(2, "0");
+		const d = String(exifTime.getDate()).padStart(2, "0");
+		tags.push(`time:year:${y}`);
+		tags.push(`time:month:${y}-${m}`);
+		tags.push(`time:day:${y}-${m}-${d}`);
+	}
+	return tags;
+}
+
+function createApiRouter({ db, uploadsRoot, requireAuth }) {
+	const router = express.Router();
+
+	const storage = multer.diskStorage({
+		destination: (req, file, cb) => {
+			const userId = req.user?.sub;
+			const userDir = path.join(uploadsRoot, String(userId));
+			fs.mkdirSync(userDir, { recursive: true });
+			cb(null, userDir);
+		},
+		filename: (req, file, cb) => {
+			const safeName = String(file.originalname || "image")
+				.replace(/[^a-zA-Z0-9._-]/g, "_")
+				.slice(-120);
+			cb(null, `${Date.now()}-${safeName}`);
+		},
+	});
+
+	const upload = multer({
+		storage,
+		limits: { fileSize: 10 * 1024 * 1024 },
+		fileFilter: (req, file, cb) => {
+			if (file.mimetype && file.mimetype.startsWith("image/")) return cb(null, true);
+			cb(new Error("只支持图片文件"));
+		},
+	});
+
+	// 获取图片列表（按当前登录用户）
+	router.get("/images", requireAuth, async (req, res) => {
+		try {
+			const userId = req.user?.sub;
+			const [rows] = await db.query(
+				"SELECT id, thumbnail_path FROM images WHERE user_id = ? ORDER BY upload_time DESC",
+				[userId]
+			);
+			const items = Array.isArray(rows)
+				? rows.map((r) => ({
+						id: r.id,
+						thumbnailUrl: r.thumbnail_path
+					}))
+				: [];
+      console.log("list images:", items);
+			return res.json(items);
+		} catch (err) {
+			console.error("list images failed:", err);
+			return res.status(500).json({ message: "获取图片列表失败" });
+		}
+	});
+
+	async function handleUploadImage(req, res) {
+		try {
+			const userId = req.user?.sub;
+			if (!req.file) {
+				return res.status(400).json({ message: "请选择要上传的图片" });
+			}
+
+			const filePath = `/uploads/${userId}/${req.file.filename}`;
+			const originalAbsPath = path.join(uploadsRoot, String(userId), req.file.filename);
+
+			let thumbnailPath = filePath;
+			let exifTime = null;
+			let exifLocation = null;
+			let resolution = null;
+			let effectiveW = null;
+			let effectiveH = null;
+			let autoTags = [];
+			try {
+				const base = sharp(originalAbsPath, { failOnError: false });
+				const metadata = await base.metadata();
+
+				// Basic resolution + orientation-aware dims
+				const w = typeof metadata?.width === "number" ? metadata.width : null;
+				const h = typeof metadata?.height === "number" ? metadata.height : null;
+				const orientation = typeof metadata?.orientation === "number" ? metadata.orientation : null;
+				const rotated = orientation && orientation >= 5 && orientation <= 8;
+				effectiveW = rotated && w && h ? h : w;
+				effectiveH = rotated && w && h ? w : h;
+				if (w && h) resolution = `${w}x${h}`;
+
+				// Parse EXIF (time/gps) for auxiliary info + tags
+				try {
+					const exif = await exifr.parse(originalAbsPath, {
+						exif: true,
+						tiff: true,
+						ifd0: true,
+						gps: true,
+					});
+					const dt = exif?.DateTimeOriginal || exif?.CreateDate || exif?.ModifyDate;
+					if (dt instanceof Date && !Number.isNaN(dt.getTime())) exifTime = dt;
+					const lat = typeof exif?.latitude === "number" ? exif.latitude : typeof exif?.GPSLatitude === "number" ? exif.GPSLatitude : null;
+					const lon = typeof exif?.longitude === "number" ? exif.longitude : typeof exif?.GPSLongitude === "number" ? exif.GPSLongitude : null;
+					if (typeof lat === "number" && typeof lon === "number") {
+						exifLocation = `${lat.toFixed(6)},${lon.toFixed(6)}`;
+					}
+					autoTags = buildAutoTags({
+						effectiveW,
+						effectiveH,
+						exifTime,
+						hasGps: typeof lat === "number" && typeof lon === "number",
+					});
+				} catch (exifErr) {
+					// EXIF is optional; ignore parsing failures
+					autoTags = buildAutoTags({ effectiveW, effectiveH, exifTime: null, hasGps: false });
+				}
+
+				const maxSide = pickThumbnailMaxSide(metadata);
+
+				const thumbnailFilename = `thumb-${maxSide}-${req.file.filename}`;
+				const thumbnailAbsPath = path.join(uploadsRoot, String(userId), thumbnailFilename);
+				thumbnailPath = `/uploads/${userId}/${thumbnailFilename}`;
+
+				let pipeline = sharp(originalAbsPath, { failOnError: false })
+					.rotate()
+					.resize({
+						width: maxSide,
+						height: maxSide,
+						fit: "inside",
+						withoutEnlargement: true,
+					});
+
+				if (metadata?.format === "jpeg" || metadata?.format === "jpg") {
+					pipeline = pipeline.jpeg({ quality: 82, mozjpeg: true });
+				} else if (metadata?.format === "png") {
+					pipeline = pipeline.png({ compressionLevel: 9, adaptiveFiltering: true });
+				} else if (metadata?.format === "webp") {
+					pipeline = pipeline.webp({ quality: 80 });
+				}
+        
+				await pipeline.toFile(thumbnailAbsPath);
+			} catch (thumbErr) {
+				console.error("generate thumbnail failed:", thumbErr);
+				thumbnailPath = filePath;
+			}
+
+			// Insert image + auto tags (transactional best-effort)
+			const conn = await db.getConnection();
+			try {
+				await conn.beginTransaction();
+				const [result] = await conn.query(
+					"INSERT INTO images (user_id, file_path, thumbnail_path, exif_time, exif_location, resolution) VALUES (?, ?, ?, ?, ?, ?)",
+					[userId, filePath, thumbnailPath, toMysqlDatetime(exifTime), exifLocation, resolution]
+				);
+
+				const imageId = result && typeof result === "object" ? result.insertId : undefined;
+				if (imageId && Array.isArray(autoTags) && autoTags.length > 0) {
+					for (const tag of autoTags) {
+						if (!tag) continue;
+						const [tagResult] = await conn.query(
+							"INSERT INTO tags (tag_name) VALUES (?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)",
+							[tag]
+						);
+						const tagId = tagResult && typeof tagResult === "object" ? tagResult.insertId : undefined;
+						if (tagId) {
+							await conn.query("INSERT IGNORE INTO image_tags (image_id, tag_id) VALUES (?, ?)", [imageId, tagId]);
+						}
+					}
+				}
+
+				await conn.commit();
+				return res.json({
+					message: "上传成功",
+				});
+			} catch (dbErr) {
+				await conn.rollback();
+				throw dbErr;
+			} finally {
+				conn.release();
+			}
+		} catch (err) {
+			console.error("upload image failed:", err);
+			return res.status(500).json({ message: "上传失败，请稍后重试" });
+		}
+	}
+
+	router.post("/images", requireAuth, upload.single("image"), handleUploadImage);
+
+	return router;
+}
+
+module.exports = createApiRouter;
+

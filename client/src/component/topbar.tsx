@@ -1,12 +1,12 @@
 import { Link, useNavigate } from "react-router-dom";
 import { FiArrowLeft } from "react-icons/fi";
-import { getAuthToken, clearAuthToken } from "../auth";
+import { isLoggedIn, clearAuthToken } from "../auth";
 
 import "./topbar.css";
 
 export default function Topbar() {
   const navigate = useNavigate();
-  const islogin = getAuthToken() !== null;
+  const islogin = isLoggedIn();
 
   const handleLogout = () => {
     clearAuthToken();
