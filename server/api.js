@@ -55,6 +55,33 @@ function buildAutoTags({ effectiveW, effectiveH, exifTime, hasGps }) {
 	return tags;
 }
 
+function normalizeUserDescription(value) {
+	if (typeof value !== "string") return null;
+	const trimmed = value.trim();
+	if (!trimmed) return null;
+	return trimmed.slice(0, 255);
+}
+
+function parseUserTags(value) {
+	if (typeof value !== "string") return [];
+	const raw = value
+		.split(/[\n,，]/g)
+		.map((s) => s.trim())
+		.filter(Boolean);
+
+	const seen = new Set();
+	const out = [];
+	for (const t of raw) {
+		const tag = t.slice(0, 50);
+		if (!tag) continue;
+		if (seen.has(tag)) continue;
+		seen.add(tag);
+		out.push(tag);
+		if (out.length >= 50) break;
+	}
+	return out;
+}
+
 function createApiRouter({ db, uploadsRoot, requireAuth }) {
 	const router = express.Router();
 
@@ -110,6 +137,9 @@ function createApiRouter({ db, uploadsRoot, requireAuth }) {
 			if (!req.file) {
 				return res.status(400).json({ message: "请选择要上传的图片" });
 			}
+
+			const description = normalizeUserDescription(req.body?.description);
+			const userTags = parseUserTags(req.body?.tags);
 
 			const filePath = `/uploads/${userId}/${req.file.filename}`;
 			const originalAbsPath = path.join(uploadsRoot, String(userId), req.file.filename);
@@ -189,22 +219,33 @@ function createApiRouter({ db, uploadsRoot, requireAuth }) {
 				thumbnailPath = filePath;
 			}
 
-			// Insert image + auto tags (transactional best-effort)
+			// Insert image + tags (auto + user) (transactional best-effort)
 			const conn = await db.getConnection();
 			try {
 				await conn.beginTransaction();
 				const [result] = await conn.query(
-					"INSERT INTO images (user_id, file_path, thumbnail_path, exif_time, exif_location, resolution) VALUES (?, ?, ?, ?, ?, ?)",
-					[userId, filePath, thumbnailPath, toMysqlDatetime(exifTime), exifLocation, resolution]
+					"INSERT INTO images (user_id, file_path, thumbnail_path, exif_time, exif_location, resolution, description) VALUES (?, ?, ?, ?, ?, ?, ?)",
+					[userId, filePath, thumbnailPath, toMysqlDatetime(exifTime), exifLocation, resolution, description]
 				);
 
 				const imageId = result && typeof result === "object" ? result.insertId : undefined;
-				if (imageId && Array.isArray(autoTags) && autoTags.length > 0) {
-					for (const tag of autoTags) {
+				const mergedTags = [];
+				if (Array.isArray(autoTags)) mergedTags.push(...autoTags);
+				if (Array.isArray(userTags)) mergedTags.push(...userTags);
+        console.log("Tags:", mergedTags);
+				if (imageId && mergedTags.length > 0) {
+					const seen = new Set();
+					for (const rawTag of mergedTags) {
+						const tag = typeof rawTag === "string" ? rawTag.trim() : "";
+						if (!tag) continue;
+						const normalized = tag.slice(0, 50);
+						if (!normalized) continue;
+						if (seen.has(normalized)) continue;
+						seen.add(normalized);
 						if (!tag) continue;
 						const [tagResult] = await conn.query(
 							"INSERT INTO tags (tag_name) VALUES (?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)",
-							[tag]
+							[normalized]
 						);
 						const tagId = tagResult && typeof tagResult === "object" ? tagResult.insertId : undefined;
 						if (tagId) {

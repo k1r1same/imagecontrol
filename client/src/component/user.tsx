@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { getAuthToken } from "../auth";
-import { get, post } from "../utilities";
+import { get } from "../utilities";
+
+import Upload from "./upload";
 
 import "./user.css";
 
@@ -16,7 +18,7 @@ export default function User() {
   const [items, setItems] = useState<UserImage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   async function loadImages() {
     if (!token) return;
@@ -37,21 +39,6 @@ export default function User() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
-  async function handleUpload(file: File) {
-    if (!token) return;
-    setUploading(true);
-    setError(null);
-    try {
-      const form = new FormData();
-      form.append("image", file);
-      await post("/api/images", form);
-      await loadImages();
-    } catch (e) {
-      setError(typeof e === "string" ? e : "上传失败，请稍后重试");
-    } finally {
-      setUploading(false);
-    }
-  }
 
   if (!token) {
     return <Navigate to="/login" replace />;
@@ -67,20 +54,15 @@ export default function User() {
               <p className="muted user-sub">上传并管理你的图片。</p>
             </div>
             <div className="user-actions">
-              <label className="btn btn-primary" aria-label="上传图片">
-                <input
-                  className="user-file"
-                  type="file"
-                  accept="image/*"
-                  disabled={uploading}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (f) handleUpload(f);
-                  }}
-                />
-                {uploading ? "上传中…" : "上传图片"}
-              </label>
+              {!uploadOpen ? ( <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setUploadOpen(true)}
+                aria-label="打开上传页面"
+                >
+                  上传图片
+                </button>):null
+              }
             </div>
           </header>
 
@@ -92,7 +74,26 @@ export default function User() {
 
           {loading ? (
             <p className="muted">加载中…</p>
-          ) : items.length === 0 ? (
+          ):null}
+          {uploadOpen ? (
+            <div className="upload-overlay" role="dialog" aria-modal="true">
+              <div
+                className="upload-overlay-backdrop"
+                onClick={() => setUploadOpen(false)}
+              />
+              <div className="upload-overlay-panel">
+                <Upload
+                  embedded
+                  onClose={() => setUploadOpen(false)}
+                  onUploaded={async () => {
+                    await loadImages();
+                    setUploadOpen(false);
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
+          {!loading?items.length === 0 ? (
             <p className="muted">暂无图片，先上传一张吧。</p>
           ) : (
             <div className="user-grid" role="list">
@@ -109,7 +110,7 @@ export default function User() {
                 </a>
               ))}
             </div>
-          )}
+          ):null}
         </div>
       </div>
     </main>
