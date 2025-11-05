@@ -1,6 +1,7 @@
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
+const https = require("https");
 const multer = require("multer");
 const sharp = require("sharp");
 const exifr = require("exifr");
@@ -80,6 +81,64 @@ function parseUserTags(value) {
 		if (out.length >= 50) break;
 	}
 	return out;
+}
+
+function httpsGetJson(url) {
+	return new Promise((resolve, reject) => {
+		const req = https.get(url, (res) => {
+			let data = "";
+			res.setEncoding("utf8");
+			res.on("data", (chunk) => {
+				data += chunk;
+			});
+			res.on("end", () => {
+				try {
+					const json = JSON.parse(data);
+					resolve(json);
+				} catch (e) {
+					reject(e);
+				}
+			});
+		});
+		req.on("error", reject);
+		req.setTimeout(8000, () => {
+			req.destroy(new Error("reverse geocoding timeout"));
+		});
+	});
+}
+
+async function baiduReverseGeocode({ lat, lon }) {
+	const ak = process.env.BAIDU_MAP_AK||"pC9D45ol0FdvdM4wHzOAeDwdMNJwZ5Yo";
+	if (!ak) return null;
+	if (typeof lat !== "number" || typeof lon !== "number") return null;
+
+	const url = new URL("https://api.map.baidu.com/reverse_geocoding/v3/");
+	url.searchParams.set("ak", ak);
+	url.searchParams.set("output", "json");
+	url.searchParams.set("coordtype", "wgs84ll");
+	url.searchParams.set("extensions_poi", "0");
+	url.searchParams.set("location", `${lat.toFixed(6)},${lon.toFixed(6)}`);
+
+	const json = await httpsGetJson(url);
+	if (!json || typeof json !== "object") return null;
+	if (json.status !== 0) return null;
+	return json.result || null;
+}
+
+function buildBaiduLocationTags(result) {
+	const c = result && typeof result === "object" ? result.addressComponent : null;
+	const tags = [];
+	const push = (prefix, value) => {
+		if (typeof value !== "string") return;
+		const v = value.trim();
+		if (!v) return;
+		tags.push(`${prefix}:${v}`.slice(0, 50));
+	};
+	push("place:province", c?.province);
+	push("place:city", c?.city);
+	push("place:district", c?.district);
+	push("place:town", c?.town);
+	return tags;
 }
 
 function createApiRouter({ db, uploadsRoot, requireAuth }) {
@@ -176,15 +235,27 @@ function createApiRouter({ db, uploadsRoot, requireAuth }) {
 					if (dt instanceof Date && !Number.isNaN(dt.getTime())) exifTime = dt;
 					const lat = typeof exif?.latitude === "number" ? exif.latitude : typeof exif?.GPSLatitude === "number" ? exif.GPSLatitude : null;
 					const lon = typeof exif?.longitude === "number" ? exif.longitude : typeof exif?.GPSLongitude === "number" ? exif.GPSLongitude : null;
-					if (typeof lat === "number" && typeof lon === "number") {
+					const hasGps = typeof lat === "number" && typeof lon === "number";
+					if (hasGps) {
 						exifLocation = `${lat.toFixed(6)},${lon.toFixed(6)}`;
 					}
 					autoTags = buildAutoTags({
 						effectiveW,
 						effectiveH,
 						exifTime,
-						hasGps: typeof lat === "number" && typeof lon === "number",
+						hasGps,
 					});
+
+					// Best-effort reverse geocoding (optional). Requires BAIDU_MAP_AK in env.
+					if (hasGps) {
+						try {
+							const geo = await baiduReverseGeocode({ lat, lon });
+							const locTags = buildBaiduLocationTags(geo);
+							if (Array.isArray(locTags) && locTags.length > 0) autoTags.push(...locTags);
+						} catch (geoErr) {
+							// Ignore network/geocode failures
+						}
+					}
 				} catch (exifErr) {
 					// EXIF is optional; ignore parsing failures
 					autoTags = buildAutoTags({ effectiveW, effectiveH, exifTime: null, hasGps: false });
