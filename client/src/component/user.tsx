@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { getAuthToken } from "../auth";
 import { get } from "../utilities";
 
@@ -98,16 +98,14 @@ export default function User() {
           ) : (
             <div className="user-grid" role="list">
               {items.map((img) => (
-                <a
+                <Link
                   key={img.id}
                   className="user-thumb"
-                  href={img.thumbnailUrl}
-                  target="_blank"
-                  rel="noreferrer"
+                  to={`/image/${img.id}`}
                   role="listitem"
                 >
                   <img src={img.thumbnailUrl} alt={`图片 ${img.id}`} loading="lazy" />
-                </a>
+                </Link>
               ))}
             </div>
           ):null}

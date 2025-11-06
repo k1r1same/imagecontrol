@@ -7,6 +7,7 @@ import Home from './component/home'
 import Register from './component/register'
 import Login from './component/login'
 import User from './component/user'
+import Image from './component/image'
 import {
   createBrowserRouter,
   createRoutesFromElements,
@@ -21,6 +22,7 @@ const router = createBrowserRouter(
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/user" element={<User />} />
+      <Route path="/image/:id" element={<Image />} />
     </Route>,
   ),
 )

@@ -190,6 +190,63 @@ function createApiRouter({ db, uploadsRoot, requireAuth }) {
 		}
 	});
 
+	// 获取单张图片详情（按当前登录用户）
+	router.get("/images/:id", requireAuth, async (req, res) => {
+		try {
+			const userId = req.user?.sub;
+			const id = Number(req.params.id);
+			if (!Number.isFinite(id) || id <= 0) {
+				return res.status(400).json({ message: "非法图片ID" });
+			}
+
+			const [rows] = await db.query(
+				`
+				SELECT
+					i.id,
+					i.file_path,
+					i.thumbnail_path,
+					i.upload_time,
+					i.exif_time,
+					i.exif_location,
+					i.resolution,
+					i.description,
+					GROUP_CONCAT(t.tag_name ORDER BY t.tag_name SEPARATOR ',') AS tags
+				FROM images i
+				LEFT JOIN image_tags it ON it.image_id = i.id
+				LEFT JOIN tags t ON t.id = it.tag_id
+				WHERE i.user_id = ? AND i.id = ?
+				GROUP BY i.id
+				LIMIT 1
+				`,
+				[userId, id]
+			);
+
+			const row = Array.isArray(rows) ? rows[0] : null;
+			if (!row) {
+				return res.status(404).json({ message: "图片不存在" });
+			}
+
+			const tags = typeof row.tags === "string" && row.tags.trim()
+				? row.tags.split(",").map((s) => s.trim()).filter(Boolean)
+				: [];
+
+			return res.json({
+				id: row.id,
+				imageUrl: row.file_path,
+				thumbnailUrl: row.thumbnail_path,
+				uploadTime: row.upload_time,
+				exifTime: row.exif_time,
+				location: row.exif_location,
+				resolution: row.resolution,
+				description: row.description,
+				tags,
+			});
+		} catch (err) {
+			console.error("get image detail failed:", err);
+			return res.status(500).json({ message: "获取图片详情失败" });
+		}
+	});
+
 	async function handleUploadImage(req, res) {
 		try {
 			const userId = req.user?.sub;
