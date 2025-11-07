@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { getAuthToken } from "../auth";
-import { get } from "../utilities";
+import { get, put } from "../utilities";
 
 import "./image.css";
 
@@ -48,6 +48,30 @@ function formatDateTime(value: unknown): string | null {
 	);
 }
 
+function parseTagInput(value: string): string[] {
+	return value
+		.split(/[\n,，]/g)
+		.map((s) => s.trim())
+		.filter(Boolean)
+		.map((s) => s.slice(0, 50));
+}
+
+function uniqTags(tags: string[]): string[] {
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const t of tags) {
+		const v = typeof t === "string" ? t.trim() : "";
+		if (!v) continue;
+		const cut = v.slice(0, 50);
+		if (!cut) continue;
+		if (seen.has(cut)) continue;
+		seen.add(cut);
+		out.push(cut);
+		if (out.length >= 50) break;
+	}
+	return out;
+}
+
 export default function Image() {
 	const token = getAuthToken();
 	const navigate = useNavigate();
@@ -62,6 +86,9 @@ export default function Image() {
 	const [data, setData] = useState<ImageDetail | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [tagInput, setTagInput] = useState("");
+	const [tagSaving, setTagSaving] = useState(false);
+	const [tagError, setTagError] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (!token) return;
@@ -75,6 +102,7 @@ export default function Image() {
 		setLoading(true);
 		setError(null);
 		setData(null);
+		setTagError(null);
 
 		get(`/api/images/${imageId}`)
 			.then((res) => {
@@ -106,6 +134,38 @@ export default function Image() {
 		};
 	}, [imageId, token]);
 
+	async function saveTags(nextTags: string[]) {
+		if (!data) return;
+		setTagSaving(true);
+		setTagError(null);
+		try {
+			const normalized = uniqTags(nextTags);
+			const res = await put(`/api/images/${data.id}/tags`, { tags: normalized });
+			const serverTags = Array.isArray(res?.tags) ? res.tags.filter((t: any) => typeof t === "string") : normalized;
+			setData({ ...data, tags: serverTags });
+			setTagInput("");
+		} catch (e) {
+			setTagError(typeof e === "string" ? e : "更新标签失败");
+		} finally {
+			setTagSaving(false);
+		}
+	}
+
+	function onAddTags() {
+		if (!data) return;
+		const incoming = parseTagInput(tagInput);
+		if (incoming.length === 0) {
+			setTagError("请输入要添加的标签");
+			return;
+		}
+		saveTags([...data.tags, ...incoming]);
+	}
+
+	function onRemoveTag(tag: string) {
+		if (!data) return;
+		saveTags(data.tags.filter((t) => t !== tag));
+	}
+
 	if (!token) {
 		return <Navigate to="/login" replace />;
 	}
@@ -123,9 +183,6 @@ export default function Image() {
 							<button type="button" className="btn btn-ghost" onClick={() => navigate(-1)}>
 								返回
 							</button>
-							<Link className="btn btn-ghost" to="/user">
-								我的图片
-							</Link>
 						</div>
 					</header>
 
@@ -201,13 +258,44 @@ export default function Image() {
 										<div className="image-tags" aria-label="标签列表">
 											{data.tags.map((t) => (
 												<span key={t} className="image-tag">
-													{t}
+													<span className="image-tagText">{t}</span>
+													<button
+														type="button"
+														className="image-tagBtn"
+														disabled={tagSaving}
+														onClick={() => onRemoveTag(t)}
+														aria-label={`删除标签 ${t}`}
+														title="删除"
+													>
+														×
+													</button>
 												</span>
 											))}
 										</div>
 									) : (
 										<div className="muted">暂无</div>
 									)}
+
+									<div className="image-tagEditor" aria-label="编辑标签">
+										<div className="image-tagEditorRow">
+											<input
+												className="input"
+												value={tagInput}
+												onChange={(e) => setTagInput(e.target.value)}
+												placeholder="添加标签（逗号或换行分隔）"
+												disabled={tagSaving}
+											/>
+											<button type="button" className="btn btn-ghost" onClick={onAddTags} disabled={tagSaving}>
+												添加
+											</button>
+										</div>
+
+										{tagError ? (
+											<div className="error-text" role="alert">
+												{tagError}
+											</div>
+										) : null}
+									</div>
 								</div>
 
 								{data.imageUrl ? (

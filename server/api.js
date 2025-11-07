@@ -247,6 +247,76 @@ function createApiRouter({ db, uploadsRoot, requireAuth }) {
 		}
 	});
 
+	// 更新单张图片标签（覆盖式，按当前登录用户）
+	router.put("/images/:id/tags", requireAuth, async (req, res) => {
+		let conn;
+		try {
+			const userId = req.user?.sub;
+			const id = Number(req.params.id);
+			if (!Number.isFinite(id) || id <= 0) {
+				return res.status(400).json({ message: "非法图片ID" });
+			}
+
+			const input = req.body?.tags;
+			let incoming = [];
+			if (Array.isArray(input)) {
+				incoming = input.filter((t) => typeof t === "string");
+			} else if (typeof input === "string") {
+				incoming = parseUserTags(input);
+			}
+
+			const seen = new Set();
+			const tags = [];
+			for (const rawTag of incoming) {
+				const tag = typeof rawTag === "string" ? rawTag.trim() : "";
+				if (!tag) continue;
+				const normalized = tag.slice(0, 50);
+				if (!normalized) continue;
+				if (seen.has(normalized)) continue;
+				seen.add(normalized);
+				tags.push(normalized);
+				if (tags.length >= 50) break;
+			}
+
+			conn = await db.getConnection();
+
+			// Ensure image belongs to current user
+			const [ownedRows] = await conn.query(
+				"SELECT id FROM images WHERE user_id = ? AND id = ? LIMIT 1",
+				[userId, id]
+			);
+			const owned = Array.isArray(ownedRows) ? ownedRows[0] : null;
+			if (!owned) {
+				return res.status(404).json({ message: "图片不存在" });
+			}
+
+			await conn.beginTransaction();
+			await conn.query("DELETE FROM image_tags WHERE image_id = ?", [id]);
+
+			for (const t of tags) {
+				const [tagResult] = await conn.query(
+					"INSERT INTO tags (tag_name) VALUES (?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)",
+					[t]
+				);
+				const tagId = tagResult && typeof tagResult === "object" ? tagResult.insertId : undefined;
+				if (tagId) {
+					await conn.query("INSERT IGNORE INTO image_tags (image_id, tag_id) VALUES (?, ?)", [id, tagId]);
+				}
+			}
+
+			await conn.commit();
+			return res.json({ message: "标签已更新", tags });
+		} catch (err) {
+			try {
+				if (conn) await conn.rollback();
+			} catch {}
+			console.error("update image tags failed:", err);
+			return res.status(500).json({ message: "更新标签失败" });
+		} finally {
+			if (conn) conn.release();
+		}
+	});
+
 	async function handleUploadImage(req, res) {
 		try {
 			const userId = req.user?.sub;

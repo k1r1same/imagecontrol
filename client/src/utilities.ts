@@ -76,3 +76,23 @@ export async function post(
       throw error;
     });
 }
+
+// Helper code to make a put request. Default parameter of empty JSON Object for params.
+// Returns a Promise to a JSON Object.
+export async function put(endpoint: string, params: Record<string, any> = {}) {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    "Content-type": "application/json",
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  return fetch(endpoint, {
+    method: "put",
+    headers,
+    body: JSON.stringify(params),
+  })
+    .then(convertToJSON)
+    .catch((error) => {
+      throw error;
+    });
+}

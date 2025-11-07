@@ -111,6 +111,43 @@
 	color: rgba(255, 255, 255, 0.88);
 }
 
+.image-tagText {
+	margin-right: 8px;
+}
+
+.image-tagBtn {
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	background: rgba(255, 255, 255, 0.05);
+	color: rgba(255, 255, 255, 0.85);
+	border-radius: 999px;
+	height: 22px;
+	min-width: 22px;
+	padding: 0 7px;
+	font-size: 12px;
+	line-height: 20px;
+	cursor: pointer;
+}
+
+.image-tagBtn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.image-tagEditor {
+	padding-top: 10px;
+}
+
+.image-tagEditorRow {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	margin-top: 8px;
+}
+
+.image-tagEditorRow .input {
+	flex: 1;
+}
+
 @media (max-width: 900px) {
 	.image-grid {
 		grid-template-columns: 1fr;
